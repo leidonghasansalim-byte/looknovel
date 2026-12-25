@@ -2414,9 +2414,13 @@ try{
  const hp=new URLSearchParams(location.hash.slice(1)),at=hp.get('access_token'),rt=hp.get('refresh_token');
  if(at&&rt){
   const raw=at.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'),claims=JSON.parse(atob(raw));
-  rs={at,rt,exp:Number(claims.exp)||Math.floor(Date.now()/1000)+3600,uid:claims.sub,em:claims.email||'',nm:(claims.user_metadata&&claims.user_metadata.name)||'',ca:claims.created_at||'',verified:false};
+  rs={at,rt,exp:Number(claims.exp)||Math.floor(Date.now()/1000)+3600,uid:claims.sub,em:claims.email||'',nm:(claims.user_metadata&&claims.user_metadata.name)||'',ca:claims.created_at||'',verified:true};
   localStorage.setItem('sb_reader',JSON.stringify(rs));
-  history.replaceState(null,'',location.pathname+location.search+'#masuk');
+  ses=claims.sub;
+  const users=S.get('users',{});users[ses]=Object.assign({},users[ses],{n:rs.nm||String(rs.em||'').split('@')[0]||'Pembaca',em:rs.em,t:Date.now()});S.set('users',users);
+  S.set('ses',ses);
+  emailVerified=true;
+  history.replaceState(null,'',location.pathname+location.search+'#beranda');
  }
 }catch(e){console.warn('Konfirmasi email: token tidak dapat dibaca.',e)}
 const CORE=['prog','bm','rec','fav'],NM=['shelf','notes','posts','drafts','readpos'];
