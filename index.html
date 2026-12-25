@@ -2416,6 +2416,7 @@ try{
   const raw=at.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'),claims=JSON.parse(atob(raw));
   rs={at,rt,exp:Number(claims.exp)||Math.floor(Date.now()/1000)+3600,uid:claims.sub,em:claims.email||'',nm:(claims.user_metadata&&claims.user_metadata.name)||'',ca:claims.created_at||'',verified:true};
   localStorage.setItem('sb_reader',JSON.stringify(rs));
+  const previous=ses;if(previous&&previous!==claims.sub&&S.get('users',{})[previous]){try{localStorage.setItem('nm_legacy_ses',previous)}catch(e){}}
   ses=claims.sub;
   const users=S.get('users',{});users[ses]=Object.assign({},users[ses],{n:rs.nm||String(rs.em||'').split('@')[0]||'Pembaca',em:rs.em,t:Date.now()});S.set('users',users);
   S.set('ses',ses);
