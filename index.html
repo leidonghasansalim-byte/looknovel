@@ -1665,9 +1665,9 @@ const hs=()=>!!(window.crypto&&crypto.subtle);
 const hx=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
 const newSalt=()=>hx(crypto.getRandomValues(new Uint8Array(12)));
 const hashPw=async(pw,salt)=>{const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);return hx(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:new TextEncoder().encode(salt),iterations:100000},k,256))};
-let ses=(window.nmReader?((window.nmReader.user()||{}).uid||null):S.get('ses',null)),au={m:'masuk'},nf=0,lockT=0,PIN=S.get('pin',null),PINL=false,unl=false;
+let ses=((window.nmReader&&window.nmReader.user()||{}).uid)||S.get('ses',null),au={m:'masuk'},nf=0,lockT=0,PIN=S.get('pin',null),PINL=false,unl=false;
 try{unl=sessionStorage.getItem('nm_unl')=='1'}catch(e){}
-if(window.nmReader&&ses){const ru=window.nmReader.user(),us0=S.get('users',{});us0[ses]=Object.assign({},us0[ses],{n:ru.nm||String(ru.em||'').split('@')[0]||'Pembaca',em:ru.em,t:Date.parse(ru.ca)||(us0[ses]&&us0[ses].t)||Date.now()});S.set('users',us0)}
+if(window.nmReader&&ses){const ru=window.nmReader.user();if(ru&&ru.uid===ses){const us0=S.get('users',{});us0[ses]=Object.assign({},us0[ses],{n:ru.nm||String(ru.em||'').split('@')[0]||'Pembaca',em:ru.em,t:Date.parse(ru.ca)||(us0[ses]&&us0[ses].t)||Date.now()});S.set('users',us0)}}
 if(ses&&!S.get('users',{})[ses]){ses=null;S.set('ses',null)}
 const setUnl=()=>{unl=true;try{sessionStorage.setItem('nm_unl','1')}catch(e){}};
 const bad=()=>{if(++nf>=5){lockT=Date.now()+30000;nf=0;try{localStorage.setItem('nm_auth_lock',String(lockT))}catch(e){}toast('Terlalu banyak percobaan. Coba lagi 30 detik.')}};
@@ -2559,7 +2559,7 @@ profilHtml=function(){
 if(RD.recovering()){au.m='reset';if(hv()=='masuk')rr();else go('masuk')}
 else if(RD.recoveryError()){au.m='lupa';rr();toast('Link tidak valid atau sudah kedaluwarsa. Minta link baru.')}
 else if(hv()=='masuk'||hv()=='profil')rr();
-if(ses)setTimeout(async()=>{const u=ses;try{const info=await RD.api('/auth/v1/user');emailVerified=!!info.email_confirmed_at}catch(e){emailVerified=null}const ch=await sync(u);if(ses!==u)return;if(!RD.user()){expired();return}if(ch){loadUser();acc();rr()}},700);
+if(ses&&RD.user()&&ses===RD.user().uid)setTimeout(async()=>{const u=ses;try{const info=await RD.api('/auth/v1/user');emailVerified=!!info.email_confirmed_at}catch(e){emailVerified=null}const ch=await sync(u);if(ses!==u)return;if(!RD.user()){expired();return}if(ch){loadUser();acc();rr()}else if(hv()==='profil'){acc();rr()}},700);
 })();
 </script>
 <script id="nm-errors">
