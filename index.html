@@ -996,6 +996,10 @@ img,svg,video{max-width:100%}
   .spot-item,.stk-c,.card .cw{transition-duration:.01ms!important;animation:none!important}
 }
 </style>
+
+<style id="nm-global-password-toggle-v1">
+.nm-pass-wrap{display:flex;align-items:center;gap:8px;width:100%;min-width:0}.nm-pass-wrap>input{flex:1;min-width:0}.nm-pass-toggle{flex:0 0 auto;white-space:nowrap;min-height:36px;cursor:pointer}
+</style>
 </head>
 <body>
 <div id="splash" role="status" aria-label="LookNovel"><div class="sp-wrap" aria-hidden="true"><div class="sp-scene"><div class="sp-bk"><div class="sp-bb"></div><div class="sp-pg st" style="--z:.5px"><i class="f"></i></div><div class="sp-pg" style="--z:1px;--d:0.36s"><i class="f"></i><i class="b"></i></div><div class="sp-pg" style="--z:2px;--d:0.18s"><i class="f"></i><i class="b"></i></div><div class="sp-pg" style="--z:3px;--d:0s"><i class="f"></i><i class="b"></i></div><div class="sp-rb"></div><div class="sp-cv"><div class="sp-cf"><span class="lk-eye"><span></span></span><span class="lk-eye"><span></span></span></div><div class="sp-cb"></div></div></div></div><div class="sp-word"><span class="sp-novel"><span class="l" style="--i:0">L</span><span class="l" style="--i:1"><span class="lk-eye"><span></span></span></span><span class="l" style="--i:2"><span class="lk-eye"><span></span></span></span><span class="l" style="--i:3">K</span></span><span class="sp-mel">NOVEL</span></div><div class="sp-sub">Ada Kisah Dalam Genggaman</div></div><button class="sp-skip" type="button" aria-label="Lewati intro">Lewati</button></div>
@@ -2614,6 +2618,37 @@ if(ses&&RD.user()&&ses===RD.user().uid)setTimeout(async()=>{const u=ses;try{cons
       }
     }
   }catch(e){}
+})();
+</script>
+
+<script id="nm-global-password-toggle-v1">
+(function(){
+  let seq=0;
+  const selector='input[type="password"]';
+  function decorate(root){
+    const fields=[];
+    if(root&&root.nodeType===1&&root.matches(selector))fields.push(root);
+    if(root&&root.querySelectorAll)fields.push.apply(fields,root.querySelectorAll(selector));
+    fields.forEach(function(input){
+      if(input.dataset.nmToggleReady==='1')return;
+      const label=input.closest('label');
+      const existing=label&&Array.from(label.querySelectorAll('[data-pwtog]')).some(function(b){return b.dataset.pwtog===input.id});
+      if(existing){input.dataset.nmToggleReady='1';return}
+      if(!input.id)input.id='nm-pass-toggle-'+(++seq);
+      const wrap=document.createElement('span');wrap.className='nm-pass-wrap';
+      input.parentNode.insertBefore(wrap,input);wrap.appendChild(input);
+      const button=document.createElement('button');button.type='button';button.className='sm nm-pass-toggle';button.textContent='Lihat';button.dataset.nmPassToggle=input.id;button.setAttribute('aria-label','Tampilkan kata sandi');button.setAttribute('aria-pressed','false');
+      wrap.appendChild(button);input.dataset.nmToggleReady='1';
+    });
+  }
+  document.addEventListener('click',function(event){
+    const button=event.target.closest('[data-nm-pass-toggle]');if(!button)return;
+    const input=document.getElementById(button.dataset.nmPassToggle);if(!input)return;
+    const show=input.type==='password';input.type=show?'text':'password';button.textContent=show?'Tutup':'Lihat';button.setAttribute('aria-label',show?'Sembunyikan kata sandi':'Tampilkan kata sandi');button.setAttribute('aria-pressed',show?'true':'false');
+  });
+  decorate(document);
+  const observer=new MutationObserver(function(records){records.forEach(function(record){record.addedNodes.forEach(decorate)})});
+  observer.observe(document.documentElement,{childList:true,subtree:true});
 })();
 </script>
 </body>
