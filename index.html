@@ -996,6 +996,10 @@ img,svg,video{max-width:100%}
   .spot-item,.stk-c,.card .cw{transition-duration:.01ms!important;animation:none!important}
 }
 </style>
+
+<style id="nm-global-password-toggle-v1">
+.nm-pass-wrap{display:flex;align-items:center;gap:8px;width:100%;min-width:0}.nm-pass-wrap>input{flex:1;min-width:0}.nm-pass-toggle{flex:0 0 auto;white-space:nowrap;min-height:36px;cursor:pointer}
+</style>
 </head>
 <body>
 <div id="splash" role="status" aria-label="LookNovel"><div class="sp-wrap" aria-hidden="true"><div class="sp-scene"><div class="sp-bk"><div class="sp-bb"></div><div class="sp-pg st" style="--z:.5px"><i class="f"></i></div><div class="sp-pg" style="--z:1px;--d:0.36s"><i class="f"></i><i class="b"></i></div><div class="sp-pg" style="--z:2px;--d:0.18s"><i class="f"></i><i class="b"></i></div><div class="sp-pg" style="--z:3px;--d:0s"><i class="f"></i><i class="b"></i></div><div class="sp-rb"></div><div class="sp-cv"><div class="sp-cf"><span class="lk-eye"><span></span></span><span class="lk-eye"><span></span></span></div><div class="sp-cb"></div></div></div></div><div class="sp-word"><span class="sp-novel"><span class="l" style="--i:0">L</span><span class="l" style="--i:1"><span class="lk-eye"><span></span></span></span><span class="l" style="--i:2"><span class="lk-eye"><span></span></span></span><span class="l" style="--i:3">K</span></span><span class="sp-mel">NOVEL</span></div><div class="sp-sub">Ada Kisah Dalam Genggaman</div></div><button class="sp-skip" type="button" aria-label="Lewati intro">Lewati</button></div>
@@ -1665,9 +1669,9 @@ const hs=()=>!!(window.crypto&&crypto.subtle);
 const hx=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
 const newSalt=()=>hx(crypto.getRandomValues(new Uint8Array(12)));
 const hashPw=async(pw,salt)=>{const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);return hx(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:new TextEncoder().encode(salt),iterations:100000},k,256))};
-let ses=(window.nmReader?((window.nmReader.user()||{}).uid||null):S.get('ses',null)),au={m:'masuk'},nf=0,lockT=0,PIN=S.get('pin',null),PINL=false,unl=false;
+let ses=((window.nmReader&&window.nmReader.user()||{}).uid)||S.get('ses',null),au={m:'masuk'},nf=0,lockT=0,PIN=S.get('pin',null),PINL=false,unl=false;
 try{unl=sessionStorage.getItem('nm_unl')=='1'}catch(e){}
-if(window.nmReader&&ses){const ru=window.nmReader.user(),us0=S.get('users',{});us0[ses]=Object.assign({},us0[ses],{n:ru.nm||String(ru.em||'').split('@')[0]||'Pembaca',em:ru.em,t:Date.parse(ru.ca)||(us0[ses]&&us0[ses].t)||Date.now()});S.set('users',us0)}
+if(window.nmReader&&ses){const ru=window.nmReader.user();if(ru&&ru.uid===ses){const us0=S.get('users',{});us0[ses]=Object.assign({},us0[ses],{n:ru.nm||String(ru.em||'').split('@')[0]||'Pembaca',em:ru.em,t:Date.parse(ru.ca)||(us0[ses]&&us0[ses].t)||Date.now()});S.set('users',us0)}}
 if(ses&&!S.get('users',{})[ses]){ses=null;S.set('ses',null)}
 const setUnl=()=>{unl=true;try{sessionStorage.setItem('nm_unl','1')}catch(e){}};
 const bad=()=>{if(++nf>=5){lockT=Date.now()+30000;nf=0;try{localStorage.setItem('nm_auth_lock',String(lockT))}catch(e){}toast('Terlalu banyak percobaan. Coba lagi 30 detik.')}};
@@ -2407,6 +2411,23 @@ const k=e.key;if((k==='f'||k==='F')&&document.getElementById('bkv')){const r=doc
 /* Akun pembaca di Supabase: masuk/daftar, ganti sandi, hapus akun, dan sinkronisasi data baca antarperangkat. */
 (function(){
 const RD=window.nmReader;if(!RD)return;
+let emailVerified=null;
+au.provider=au.provider||'cloud';
+/* Terima access token dari link konfirmasi email Supabase (implicit flow). */
+try{
+ const hp=new URLSearchParams(location.hash.slice(1)),at=hp.get('access_token'),rt=hp.get('refresh_token');
+ if(at&&rt){
+  const raw=at.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'),claims=JSON.parse(atob(raw));
+  rs={at,rt,exp:Number(claims.exp)||Math.floor(Date.now()/1000)+3600,uid:claims.sub,em:claims.email||'',nm:(claims.user_metadata&&claims.user_metadata.name)||'',ca:claims.created_at||'',verified:true};
+  localStorage.setItem('sb_reader',JSON.stringify(rs));
+  const previous=ses;if(previous&&previous!==claims.sub&&S.get('users',{})[previous]){try{localStorage.setItem('nm_legacy_ses',previous)}catch(e){}}
+  ses=claims.sub;
+  const users=S.get('users',{});users[ses]=Object.assign({},users[ses],{n:rs.nm||String(rs.em||'').split('@')[0]||'Pembaca',em:rs.em,t:Date.now()});S.set('users',users);
+  S.set('ses',ses);
+  emailVerified=true;loadUser();acc();
+  history.replaceState(null,'',location.pathname+location.search+'#beranda');
+ }
+}catch(e){console.warn('Konfirmasi email: token tidak dapat dibaca.',e)}
 const CORE=['prog','bm','rec','fav'],NM=['shelf','notes','posts','drafts','readpos'];
 const kmap=u=>{const o={};CORE.forEach(n=>o['nm_'+n+'_'+u]=['c',n]);NM.forEach(n=>o['nm3_'+n+'_'+u]=['n',n]);return o};
 const MK=u=>'nm_cloud_'+u;
@@ -2449,22 +2470,60 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='
 addEventListener('pagehide',flushQuick);
 addEventListener('online',()=>{if(ses&&meta(ses).dirty)sched()});
 const expired=()=>{if(ses&&!RD.user()){ses=null;S.set('ses',null);loadUser();acc();toast('Sesi berakhir. Silakan masuk lagi.');rr()}};
-async function enter(isNew,msg){const u=RD.user();if(!u)return;ses=u.uid;S.set('ses',ses);const c=cache();await sync(ses);loadUser();acc();
-toast(msg||(isNew?'Akun dibuat. Selamat membaca!':'Selamat datang, '+c.n+'!'));
-if(hv()=='masuk')go('beranda');else rr();if(isNew)setTimeout(()=>obOpen(1),500)}
+async function enter(isNew,msg){
+ const u=RD.user();if(!u)return;
+ const previous=ses;
+ if(previous&&previous!==u.uid&&S.get('users',{})[previous]){try{localStorage.setItem('nm_legacy_ses',previous)}catch(e){}}
+ ses=u.uid;S.set('ses',ses);
+ const c=cache();
+ try{const info=await RD.api('/auth/v1/user');emailVerified=!!info.email_confirmed_at}catch(e){emailVerified=null}
+ await sync(ses);loadUser();acc();
+ toast(msg||(isNew?'Akun dibuat. Selamat membaca!':'Selamat datang, '+c.n+'!'));
+ if(hv()=='masuk')go('beranda');else rr();if(isNew)setTimeout(()=>obOpen(1),500)
+}
 
-authHtml=function(msg){const m=au.m,r=m=='reg',F=(h,t,body)=>`<div class="rd"><h1 style="font-size:32px;margin-bottom:6px">${h}</h1><p class="note" style="text-align:left;margin:0 0 16px">${t}</p><div class="form">${body}</div></div>`,
-em='<label>Email<input id="au_u" type="email" inputmode="email" autocomplete="email" autocapitalize="none" maxlength="120"></label>';
-if(m=='lupa')return F('Lupa kata sandi',msg||'Masukkan email akun Anda. Kami kirim link untuk membuat kata sandi baru.',em+'<button class="btn" data-au="sendreset">Kirim link</button><button class="back" data-au="tologin" style="text-align:left">Kembali ke Masuk</button>');
-if(m=='reset')return F('Buat kata sandi baru',msg||'Masukkan kata sandi baru untuk akun Anda (8 sampai 128 karakter).','<label>Kata sandi baru<input id="au_p" type="password" maxlength="128" autocomplete="new-password"></label><label>Ulangi kata sandi baru<input id="au_p2" type="password" maxlength="128" autocomplete="new-password"></label><button class="btn" data-au="setnew">Simpan kata sandi</button>');
-return F(r?'Daftar akun':'Masuk',msg||'Akun tersimpan di server, jadi Anda bisa masuk dari perangkat mana pun dan progres baca ikut tersimpan.',(r?'<label>Nama lengkap<input id="au_n" autocomplete="name" maxlength="40"></label>':'')+em+`<label>Kata sandi<input id="au_p" type="password" maxlength="128" autocomplete="${r?'new-password':'current-password'}"></label>`+(r?'<label>Ulangi kata sandi<input id="au_p2" type="password" maxlength="128" autocomplete="new-password"></label>':'')+`<button class="btn" data-au="${r?'reg':'login'}">${r?'Daftar':'Masuk'}</button>`+(r?'':'<button class="back" data-au="forgot" style="text-align:left">Lupa kata sandi?</button>')+`<button class="back" data-au="mode" style="text-align:left">${r?'Sudah punya akun? Masuk':'Belum punya akun? Daftar'}</button>`)};
+const legacyAuthHtml=authHtml;
+authHtml=function(msg){
+ au.provider=au.provider||'cloud';
+ if(au.provider==='local'){
+  const h=legacyAuthHtml(msg);
+  return h.replace('</div></div>','<button class="back" data-au="authprovider" style="text-align:left">Gunakan email (akun baru)</button></div></div>');
+ }
+ const m=au.m,r=m=='reg',F=(h,t,body)=>`<div class="rd"><h1 style="font-size:32px;margin-bottom:6px">${h}</h1><p class="note" style="text-align:left;margin:0 0 16px">${t}</p><div class="form">${body}</div></div>`,
+ em='<label>Email<input id="au_u" type="email" inputmode="email" autocomplete="email" autocapitalize="none" maxlength="120" required></label>',
+ resend=au.pendingEmail?'<p class="note" style="text-align:left">Belum menerima email konfirmasi?</p><button class="back" data-au="resendverify" style="text-align:left">Kirim ulang email verifikasi</button>':'';
+ if(m=='lupa')return F('Lupa kata sandi',msg||'Masukkan email akun Anda. Kami kirim link untuk membuat kata sandi baru.',em+'<button class="btn" data-au="sendreset">Kirim link</button><button class="back" data-au="tologin" style="text-align:left">Kembali ke Masuk</button><button class="back" data-au="authprovider" style="text-align:left">Masuk dengan akun lama (lokal)</button>');
+ if(m=='reset')return F('Buat kata sandi baru',msg||'Masukkan kata sandi baru untuk akun Anda (8 sampai 128 karakter).','<label>Kata sandi baru<input id="au_p" type="password" maxlength="128" autocomplete="new-password"></label><label>Ulangi kata sandi baru<input id="au_p2" type="password" maxlength="128" autocomplete="new-password"></label><button class="btn" data-au="setnew">Simpan kata sandi</button>');
+ return F(r?'Daftar akun':'Masuk',msg||'Gunakan email dan kata sandi. Akun baru diverifikasi melalui email; akun lama tetap tersedia lewat mode lokal.',(r?'<label>Nama lengkap<input id="au_n" autocomplete="name" maxlength="40" required></label>':'')+em+`<label>Kata sandi<input id="au_p" type="password" maxlength="128" autocomplete="${r?'new-password':'current-password'}"></label>`+(r?'<label>Ulangi kata sandi<input id="au_p2" type="password" maxlength="128" autocomplete="new-password"></label>':'')+`<button class="btn" data-au="${r?'reg':'login'}">${r?'Daftar':'Masuk'}</button>`+(r?'':'<button class="back" data-au="forgot" style="text-align:left">Lupa kata sandi?</button>')+`<button class="back" data-au="mode" style="text-align:left">${r?'Sudah punya akun? Masuk':'Belum punya akun? Daftar'}</button>${resend}<button class="back" data-au="authprovider" style="text-align:left">Masuk dengan akun lama (username lokal)</button>`)
+};
 
 const oldAuth=authClick;
 authClick=async function(b,d){const a=d&&d.au,v=i=>(document.getElementById(i)||{}).value||'';
-if(!['reg','login','logout','pfname','pfpass','pfdel2','forgot','tologin','sendreset','setnew'].includes(a))return oldAuth(b,d);
-if(a=='logout'){await flushNow();await RD.signOut();let had=false;try{had=!!(sessionStorage.getItem('sb_session')||localStorage.getItem('sb_session'));sessionStorage.removeItem('sb_session');localStorage.removeItem('sb_session')}catch(e){}
-if(had){ses=null;S.set('ses',null);location.hash='#beranda';location.reload();return}
-ses=null;S.set('ses',null);loadUser();acc();toast('Anda sudah keluar.');go('beranda');return}
+ const cloudUser=()=>{const u=RD.user();return u&&ses===u.uid?u:null};
+ if(a==='authprovider'){
+  if(au.provider!=='local'&&cloudUser()){
+   await flushNow();await RD.signOut();
+   const old=localStorage.getItem('nm_legacy_ses'),us=S.get('users',{});
+   ses=old&&us[old]?old:null;S.set('ses',ses);try{localStorage.removeItem('nm_legacy_ses')}catch(e){}
+   loadUser();acc();
+  }
+  au.provider=au.provider==='local'?'cloud':'local';au.m='masuk';rr();return
+ }
+ if(a==='resendverify'||a==='resendverifyprofile'){
+  const email=a==='resendverifyprofile'?(RD.user()||{}).em:au.pendingEmail;
+  if(!email){toast('Alamat email tidak ditemukan.');return}
+  b.disabled=true;try{await RD.api('/auth/v1/resend',{method:'POST',body:JSON.stringify({type:'signup',email})});toast('Email konfirmasi dikirim ulang. Periksa kotak masuk dan folder spam.')}catch(e){toast(emsg(e))}finally{b.disabled=false}return
+ }
+ if(au.provider==='local'&&['reg','login','mode','logout','pfname','pfpass','pfdel','pfdel2'].includes(a))return oldAuth(b,d);
+ if(!['reg','login','logout','pfname','pfpass','pfdel2','forgot','tologin','sendreset','setnew','pfemail'].includes(a))return oldAuth(b,d);
+ if(['pfname','pfpass','pfdel2'].includes(a)&&!cloudUser())return oldAuth(b,d);
+if(a=='logout'){
+  if(!cloudUser())return oldAuth(b,d);
+  await flushNow();await RD.signOut();
+  const old=localStorage.getItem('nm_legacy_ses'),us=S.get('users',{});
+  ses=old&&us[old]?old:null;S.set('ses',ses);try{localStorage.removeItem('nm_legacy_ses')}catch(e){}
+  loadUser();acc();toast('Anda sudah keluar dari akun email.');go('beranda');return
+}
 if(a=='pfdel2'){const u=ses;try{await RD.remove()}catch(e){toast(setupErr(e)?'Hapus akun belum aktif: jalankan SQL akun pembaca di Supabase.':emsg(e));return}
 applying=true;try{Object.keys(kmap(u)).forEach(k=>localStorage.removeItem(k));localStorage.removeItem(MK(u));try{localStorage.removeItem('nm3_offline_'+u);localStorage.removeItem('nm3_syncmeta_'+u)}catch(e){}}finally{applying=false}
 const us=S.get('users',{});delete us[u];S.set('users',us);ses=null;S.set('ses',null);loadUser();acc();toast('Akun dihapus.');go('beranda');return}
@@ -2474,6 +2533,12 @@ if(Date.now()<lockT){toast('Coba lagi beberapa detik lagi.');return}
 if(a=='setnew'){const n1=v('au_p');if(n1.length<8||n1.length>128){toast('Kata sandi baru harus 8 sampai 128 karakter.');return}if(n1!==v('au_p2')){toast('Ulangi kata sandi tidak sama.');return}
 b.disabled=true;try{await RD.setNewPass(n1);RD.doneRecovery();au.m='masuk';await enter(false,'Kata sandi baru tersimpan. Anda sudah masuk.')}catch(e){toast(emsg(e))}finally{b.disabled=false}return}
 if(a=='pfname'){const nm=clean(v('pf_n')).trim();if(!nm){toast('Nama tidak boleh kosong.');return}try{await RD.setName(nm);cache();acc();rr();toast('Nama diperbarui.')}catch(e){toast(emsg(e))}return}
+if(a=='pfemail'){
+ const em=v('pf_email').trim().toLowerCase();
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)){toast('Isi alamat email yang benar.');return}
+ if(em===(RD.user()||{}).em){toast('Email tidak berubah.');return}
+ b.disabled=true;try{await RD.api('/auth/v1/user',{method:'PUT',body:JSON.stringify({email:em})});toast('Permintaan perubahan email dikirim. Periksa email lama dan email baru untuk konfirmasi.')}catch(e){toast(emsg(e))}finally{b.disabled=false}return
+}
 if(a=='pfpass'){const n1=v('pf_p1');if(n1.length<8||n1.length>128){toast('Kata sandi baru harus 8 sampai 128 karakter.');return}if(n1!==v('pf_p2')){toast('Ulangi kata sandi tidak sama.');return}
 try{await RD.setPass(v('pf_p0'),n1);rr();toast('Kata sandi diganti.')}catch(e){if(e&&e.code=='invalid_credentials'){bad();toast('Kata sandi lama salah.')}else toast(emsg(e))}return}
 const em=v('au_u').trim().toLowerCase(),p=v('au_p');
@@ -2482,13 +2547,24 @@ if(a=='sendreset'){b.disabled=true;try{await RD.reset(em);toast('Jika email terd
 if(a=='reg'){const nm=clean(v('au_n')).trim();if(!nm){toast('Isi nama lengkap.');return}
 if(p.length<8||p.length>128){toast('Kata sandi akun baru harus 8 sampai 128 karakter.');return}
 if(p!==v('au_p2')){toast('Ulangi kata sandi tidak sama.');return}
-b.disabled=true;try{const r=await RD.signUp(em,p,nm);if(r.confirm){au.m='masuk';rr();toast('Akun dibuat. Cek email Anda untuk konfirmasi, lalu masuk.');return}await enter(true)}catch(e){toast(emsg(e))}finally{b.disabled=false}return}
-b.disabled=true;try{await RD.signIn(em,p);await enter(false)}catch(e){if(e&&e.code=='invalid_credentials')bad();toast(emsg(e))}finally{b.disabled=false}};
+b.disabled=true;try{const r=await RD.signUp(em,p,nm);if(r.confirm){au.pendingEmail=em;au.m='masuk';rr();toast('Akun dibuat. Cek email untuk konfirmasi sebelum masuk.');return}au.pendingEmail=null;await enter(true)}catch(e){toast(emsg(e))}finally{b.disabled=false}return}
+b.disabled=true;try{await RD.signIn(em,p);au.pendingEmail=null;await enter(false)}catch(e){if(e&&e.code=='invalid_credentials')bad();if(e&&e.code=='email_not_confirmed'){au.pendingEmail=em;rr()}toast(emsg(e))}finally{b.disabled=false}};
 
+const oldProfileHtml=profilHtml;
+profilHtml=function(){
+ let h=oldProfileHtml(),u=RD.user();
+ if(u&&ses===u.uid){
+  const status=emailVerified===true?'Email terverifikasi':emailVerified===false?'Email belum diverifikasi':'Status email sedang diperiksa';
+  const verify=emailVerified===true?'':'<button class="sm" data-au="resendverifyprofile" style="margin:5px 0 0">Kirim ulang email verifikasi</button>';
+  h=h.replace('</p><p class="note" style="text-align:left;margin:4px 0 0;font-size:12px">','</p><p class="note" style="text-align:left;margin:4px 0 0;font-size:12px">'+status+'</p>'+verify+'<p class="note" style="text-align:left;margin:4px 0 0;font-size:12px">');
+  h=h.replace('<h3 class="pfh3">Ganti kata sandi</h3>','<h3 class="pfh3">Email akun</h3><div class="form"><label>Email baru<input id="pf_email" type="email" maxlength="120" autocomplete="email" value="'+String(u.em||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;')+'"></label><button class="btn" data-au="pfemail">Ubah email</button></div><h3 class="pfh3">Ganti kata sandi</h3>');
+ }
+ return h
+};
 if(RD.recovering()){au.m='reset';if(hv()=='masuk')rr();else go('masuk')}
 else if(RD.recoveryError()){au.m='lupa';rr();toast('Link tidak valid atau sudah kedaluwarsa. Minta link baru.')}
 else if(hv()=='masuk'||hv()=='profil')rr();
-if(ses)setTimeout(async()=>{const u=ses;const ch=await sync(u);if(ses!==u)return;if(!RD.user()){expired();return}if(ch){loadUser();acc();rr()}},700);
+if(ses&&RD.user()&&ses===RD.user().uid)setTimeout(async()=>{const u=ses;try{const info=await RD.api('/auth/v1/user');emailVerified=!!info.email_confirmed_at}catch(e){emailVerified=null}const ch=await sync(u);if(ses!==u)return;if(!RD.user()){expired();return}if(ch){loadUser();acc();rr()}else if(hv()==='profil'){acc();rr()}},700);
 })();
 </script>
 <script id="nm-errors">
@@ -2542,6 +2618,37 @@ if(ses)setTimeout(async()=>{const u=ses;const ch=await sync(u);if(ses!==u)return
       }
     }
   }catch(e){}
+})();
+</script>
+
+<script id="nm-global-password-toggle-v1">
+(function(){
+  let seq=0;
+  const selector='input[type="password"]';
+  function decorate(root){
+    const fields=[];
+    if(root&&root.nodeType===1&&root.matches(selector))fields.push(root);
+    if(root&&root.querySelectorAll)fields.push.apply(fields,root.querySelectorAll(selector));
+    fields.forEach(function(input){
+      if(input.dataset.nmToggleReady==='1')return;
+      const label=input.closest('label');
+      const existing=label&&Array.from(label.querySelectorAll('[data-pwtog]')).some(function(b){return b.dataset.pwtog===input.id});
+      if(existing){input.dataset.nmToggleReady='1';return}
+      if(!input.id)input.id='nm-pass-toggle-'+(++seq);
+      const wrap=document.createElement('span');wrap.className='nm-pass-wrap';
+      input.parentNode.insertBefore(wrap,input);wrap.appendChild(input);
+      const button=document.createElement('button');button.type='button';button.className='sm nm-pass-toggle';button.textContent='Lihat';button.dataset.nmPassToggle=input.id;button.setAttribute('aria-label','Tampilkan kata sandi');button.setAttribute('aria-pressed','false');
+      wrap.appendChild(button);input.dataset.nmToggleReady='1';
+    });
+  }
+  document.addEventListener('click',function(event){
+    const button=event.target.closest('[data-nm-pass-toggle]');if(!button)return;
+    const input=document.getElementById(button.dataset.nmPassToggle);if(!input)return;
+    const show=input.type==='password';input.type=show?'text':'password';button.textContent=show?'Tutup':'Lihat';button.setAttribute('aria-label',show?'Sembunyikan kata sandi':'Tampilkan kata sandi');button.setAttribute('aria-pressed',show?'true':'false');
+  });
+  decorate(document);
+  const observer=new MutationObserver(function(records){records.forEach(function(record){record.addedNodes.forEach(decorate)})});
+  observer.observe(document.documentElement,{childList:true,subtree:true});
 })();
 </script>
 </body>
